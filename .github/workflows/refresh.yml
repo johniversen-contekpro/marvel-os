@@ -31,6 +31,12 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python ingest_hubspot_calls.py
 
+      - name: Ingest new HubSpot meeting AI summaries -> Neon
+        env:
+          HUBSPOT_ACCESS_TOKEN: ${{ secrets.HUBSPOT_ACCESS_TOKEN }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python ingest_hubspot_meetings.py
+
       - name: Refresh HubSpot deals + contacts -> Neon
         env:
           HUBSPOT_ACCESS_TOKEN: ${{ secrets.HUBSPOT_ACCESS_TOKEN }}

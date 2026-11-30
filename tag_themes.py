@@ -106,7 +106,7 @@ def main():
     conn = db.get_conn()
     cur = conn.cursor()
     cur.execute("SELECT id, title, body FROM documents "
-                "WHERE source='hubspot_call' AND (themes IS NULL OR themes='') "
+                "WHERE source IN ('hubspot_call','hubspot_meeting') AND (themes IS NULL OR themes='') "
                 "ORDER BY date")
     todo = cur.fetchall()
     print(f"[INFO] {len(todo)} fiche(s) hubspot_call sans theme a tagger (modele {MODEL}).")

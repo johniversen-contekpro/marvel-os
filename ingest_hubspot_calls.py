@@ -89,30 +89,35 @@ def _owners_map():
 
 # ----------------------------------------------------------------- parsing
 def extract_summary(raw):
-    """Garde la partie SUMMARY, jette le TRANSCRIPT. None si pas de vrai summary."""
+    """Nettoie le body HubSpot (AI summary OU note manuelle). None si trop court/vide."""
     if not raw:
         return None
     t = re.sub(r"(?i)<br\s*/?>", "\n", raw)
     t = re.sub(r"(?i)</(p|div|li|ul|ol|h[1-6])>", "\n", t)
     t = re.sub(r"<[^>]+>", "", t)
     t = html.unescape(t)
-    # couper avant le transcript verbatim
+    # Couper avant le transcript verbatim (AI summaries uniquement)
     t = re.split(r"(?i)\bTRANSCRIPT\s*:", t, maxsplit=1)[0]
-    if "SUMMARY" not in t.upper():
-        return None
-    t = re.sub(r"(?i)^\s*SUMMARY\s*:\s*", "", t)          # vire le label
+    t = re.sub(r"(?i)^\s*SUMMARY\s*:\s*", "", t)
     t = re.sub(r"[ \t]+", " ", t)
     t = re.sub(r"\n{3,}", "\n\n", t).strip()
-    if not t:
+    if not t or len(t) < 80:
         return None
     head = t[:300].lower()
-    # Ecarte les messages d'echec de l'IA (recap non genere faute de transcript fourni).
-    if any(x in head for x in ("i don't see", "i do not see", "i don’t see",
-                               "i appreciate you", "no transcript", "there's no transcript",
-                               "didn't include", "did not include")):
+    # Ecarte les messages d’echec de l’IA
+    if any(x in head for x in ("i don’t see", "i do not see", "i appreciate you",
+                               "no transcript", "there’s no transcript",
+                               "didn’t include", "did not include",
+                               "see a transcript", "provided in your message",
+                               "you’ve included the header")):
         return None
-    # Garde-fou positif : un vrai recap contient au moins une section structuree.
-    if not re.search(r"(?i)(topics discussed|pain points|next steps|objections|outcome)", t):
+    # Accepte : AI summary structure (Topics/Pain Points/…) OU note manuelle avec sections
+    has_structure = re.search(
+        r"(?i)(topics discussed|pain points|next steps|objections|outcome"
+        r"|discussion|rental request|renovation|project|inquiry|call with)",
+        t
+    )
+    if not has_structure:
         return None
     return t
 
@@ -156,7 +161,7 @@ def main():
         "sorts": [{"propertyName": "hs_timestamp", "direction": "ASCENDING"}],
         "properties": props,
         "filterGroups": [{"filters": [
-            {"propertyName": "hs_call_body", "operator": "CONTAINS_TOKEN", "value": "SUMMARY"},
+            {"propertyName": "hs_call_body", "operator": "HAS_PROPERTY"},
             {"propertyName": "hs_timestamp", "operator": "GT", "value": str(cutoff_ms)},
         ]}],
     }
